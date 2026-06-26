@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../providers/app_state.dart';
 
 import 'product_detail_screen.dart';
+import 'create_product_screen.dart';
 
 class AdminProductListScreen extends StatefulWidget {
   const AdminProductListScreen({super.key});
@@ -154,10 +155,10 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Tính năng Thêm sản phẩm mới sẽ được phát triển ở phiên bản tiếp theo!'),
-              backgroundColor: Color(0xFF914B34),
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const AdminCreateProductScreen(),
             ),
           );
         },

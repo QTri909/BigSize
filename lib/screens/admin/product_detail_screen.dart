@@ -222,6 +222,7 @@ class _AdminProductDetailScreenState extends State<AdminProductDetailScreen> {
       imageUrl: widget.product.imageUrl,
       description: _descController.text.trim(),
       material: _materialController.text.trim(),
+      elasticity: widget.product.elasticity,
       variants: updatedVariants,
     );
 

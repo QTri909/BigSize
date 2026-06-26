@@ -64,6 +64,7 @@ class Product {
   final String imageUrl;
   final String description;
   final String material;
+  final String elasticity;
   final List<ProductVariant> variants;
 
   Product({
@@ -76,6 +77,7 @@ class Product {
     required this.imageUrl,
     required this.description,
     required this.material,
+    required this.elasticity,
     required this.variants,
   });
 
@@ -92,6 +94,7 @@ class Product {
       imageUrl: map['image_url'] as String? ?? '',
       description: map['description'] as String? ?? '',
       material: map['material'] as String? ?? '',
+      elasticity: map['elasticity'] as String? ?? 'Co giãn nhẹ',
       variants: variants,
     );
   }

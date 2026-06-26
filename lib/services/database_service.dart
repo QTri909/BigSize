@@ -37,7 +37,7 @@ class DatabaseService {
   }) async {
     try {
       // Build REST API filters
-      String filterParams = 'select=id,name,price,category_id,status,image_url,description,material,categories(name)&order=id.desc';
+      String filterParams = 'select=id,name,price,category_id,status,image_url,description,material,elasticity,categories(name)&order=id.desc';
       
       if (search != null && search.trim().isNotEmpty) {
         filterParams += '&name=ilike.*${Uri.encodeComponent(search.trim())}*';
@@ -108,6 +108,7 @@ class DatabaseService {
             imageUrl: jsonMap['image_url'] as String? ?? '',
             description: jsonMap['description'] as String? ?? '',
             material: jsonMap['material'] as String? ?? '',
+            elasticity: jsonMap['elasticity'] as String? ?? 'Co giãn nhẹ',
             variants: variantsMap[id] ?? [],
           ));
         }
@@ -219,6 +220,56 @@ class DatabaseService {
     } catch (e) {
       print('Error updating product details: $e');
       return false;
+    }
+  }
+
+  // Create product with variants via single atomic RPC transaction
+  Future<Product?> createProduct({
+    required String name,
+    required double price,
+    required int categoryId,
+    required String status,
+    required String imageUrl,
+    required String description,
+    required String material,
+    required String elasticity,
+    required List<ProductVariant> variants,
+  }) async {
+    try {
+      final url = Uri.parse('${DbConfig.supabaseUrl}/rest/v1/rpc/create_product_with_variants');
+      
+      final Map<String, dynamic> bodyParams = {
+        'p_name': name,
+        'p_price': price,
+        'p_category_id': categoryId,
+        'p_status': status,
+        'p_image_url': imageUrl,
+        'p_description': description,
+        'p_material': material,
+        'p_elasticity': elasticity,
+        'p_variants': variants.map((v) => v.toMap()).toList(),
+      };
+
+      final response = await http.post(
+        url,
+        headers: {
+          'apikey': DbConfig.anonKey,
+          'Authorization': 'Bearer ${DbConfig.anonKey}',
+          'Content-Type': 'application/json',
+        },
+        body: json.encode(bodyParams),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final Map<String, dynamic> productJson = json.decode(response.body);
+        return Product.fromMap(productJson, variants);
+      } else {
+        print('Failed to create product via RPC: ${response.statusCode} - ${response.body}');
+        return null;
+      }
+    } catch (e) {
+      print('Error in createProduct RPC: $e');
+      return null;
     }
   }
 }

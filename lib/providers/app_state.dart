@@ -129,6 +129,65 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
+  // Create product with variants using local Optimistic UI update
+  Future<bool> createProductDetails({
+    required String name,
+    required double price,
+    required int categoryId,
+    required String status,
+    required String imageUrl,
+    required String description,
+    required String material,
+    required String elasticity,
+    required List<ProductVariant> variants,
+  }) async {
+    final newProductRaw = await _dbService.createProduct(
+      name: name,
+      price: price,
+      categoryId: categoryId,
+      status: status,
+      imageUrl: imageUrl,
+      description: description,
+      material: material,
+      elasticity: elasticity,
+      variants: variants,
+    );
+
+    if (newProductRaw != null) {
+      // Find the category name from locally loaded categories
+      final cat = _categories.firstWhere(
+        (c) => c.id == categoryId,
+        orElse: () => Category(id: categoryId, name: 'Chưa phân loại', slug: ''),
+      );
+
+      // Create a complete product with the category name
+      final newProduct = Product(
+        id: newProductRaw.id,
+        name: newProductRaw.name,
+        price: newProductRaw.price,
+        categoryId: newProductRaw.categoryId,
+        categoryName: cat.name,
+        status: newProductRaw.status,
+        imageUrl: newProductRaw.imageUrl,
+        description: newProductRaw.description,
+        material: newProductRaw.material,
+        elasticity: newProductRaw.elasticity,
+        variants: newProductRaw.variants,
+      );
+
+      // Optimistic UI updates - insert at the beginning of the list
+      _adminProducts.insert(0, newProduct);
+      
+      if (newProduct.status == 'active') {
+        _customerProducts.insert(0, newProduct);
+      }
+
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
     _dbService.closeConnection();
