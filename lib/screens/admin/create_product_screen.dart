@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../providers/app_state.dart';
 import '../../models/product.dart';
@@ -18,7 +19,6 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
   final _priceController = TextEditingController();
   final _materialController = TextEditingController();
   final _descController = TextEditingController();
-  final _imageUrlController = TextEditingController();
 
   int? _selectedCategoryId;
   String _selectedElasticity = 'Co giãn nhẹ';
@@ -28,6 +28,9 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
 
   // Swatch color variables
   String _selectedSwatchColor = 'Đất nung';
+
+  // List of product image URLs uploaded to Supabase Storage
+  final List<String> _imageUrls = [];
 
   // List of variant row maps
   final List<Map<String, dynamic>> _variantsList = [];
@@ -48,7 +51,7 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
 
   void _addVariantRow() {
     _variantsList.add({
-      'size': TextEditingController(),
+      'size': TextEditingController(text: 'L'),
       'color': TextEditingController(text: 'Đất nung'),
       'stock': TextEditingController(text: '10'),
       'height': TextEditingController(),
@@ -68,7 +71,6 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
     _priceController.dispose();
     _materialController.dispose();
     _descController.dispose();
-    _imageUrlController.dispose();
     for (final map in _variantsList) {
       (map['size'] as TextEditingController).dispose();
       (map['color'] as TextEditingController).dispose();
@@ -90,9 +92,9 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
     if (_priceController.text.trim().isNotEmpty) return true;
     if (_materialController.text.trim().isNotEmpty) return true;
     if (_descController.text.trim().isNotEmpty) return true;
-    if (_imageUrlController.text.trim().isNotEmpty) return true;
     if (_selectedElasticity != 'Co giãn nhẹ') return true;
     if (!_isSellable) return true;
+    if (_imageUrls.isNotEmpty) return true;
 
     // Check variants
     for (final map in _variantsList) {
@@ -125,6 +127,59 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
       ),
     );
     return result ?? false;
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+
+      setState(() => _isSaving = true);
+
+      final bytes = await file.readAsBytes();
+      final mimeType = file.mimeType ?? 'image/png';
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+
+      if (!mounted) return;
+      final appState = Provider.of<AppState>(context, listen: false);
+      final publicUrl = await appState.uploadProductImage(fileName, bytes, mimeType);
+
+      if (!mounted) return;
+      if (publicUrl != null) {
+        setState(() {
+          _imageUrls.add(publicUrl);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tải hình ảnh lên thành công!'),
+            backgroundColor: Color(0xFF914B34),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lỗi khi tải hình ảnh lên server!'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      print('Error picking/uploading file: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi tải ảnh: $e\n(Nếu vừa thêm package, vui lòng tắt terminal chạy lại flutter run)'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 7),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   Future<void> _saveProduct() async {
@@ -163,10 +218,11 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
     }
 
     final double price = double.tryParse(_priceController.text.trim()) ?? 0.0;
-    // Default image URL if empty
-    final String imageUrl = _imageUrlController.text.trim().isEmpty
-        ? 'https://lh3.googleusercontent.com/aida-public/AB6AXuBMZLI06G_OCh61ngNq_ALPoHiu_X72eXP8kfMxxrhn1ScyyEZB6LEVoZWYS6CSxeB-jCRCg2ql6k6e2Jn2WWJEQtIl-vDCga2fpOP5glDB3YQtjQ-OPAu7AtaU7js8LNtDWnQKdjQybeG2vWkWSLZRiIsn3HnYK7009ZoKA80Jx1G33XGXnny75mdsUPSR8Y12EVx_CAdW2jdNz_GsPEOt1rfxEb5ry51nwe_vph_wJUSu_waRGl9jsAdZgHymeUcB9yYapbKSQ2A'
-        : _imageUrlController.text.trim();
+    
+    // Check if image is uploaded, fallback to default if empty
+    final String imageUrl = _imageUrls.isNotEmpty
+        ? _imageUrls.first
+        : 'https://lh3.googleusercontent.com/aida-public/AB6AXuBMZLI06G_OCh61ngNq_ALPoHiu_X72eXP8kfMxxrhn1ScyyEZB6LEVoZWYS6CSxeB-jCRCg2ql6k6e2Jn2WWJEQtIl-vDCga2fpOP5glDB3YQtjQ-OPAu7AtaU7js8LNtDWnQKdjQybeG2vWkWSLZRiIsn3HnYK7009ZoKA80Jx1G33XGXnny75mdsUPSR8Y12EVx_CAdW2jdNz_GsPEOt1rfxEb5ry51nwe_vph_wJUSu_waRGl9jsAdZgHymeUcB9yYapbKSQ2A';
 
     final appState = Provider.of<AppState>(context, listen: false);
     final success = await appState.createProductDetails(
@@ -262,84 +318,196 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
                     children: [
                       // Section A: Product Images
                       _buildBoxContainer(
-                        title: 'Hình ảnh sản phẩm',
+                        title: 'Hình Ảnh',
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                // Thumbnail Mock Uploaded / Placeholder
-                                Container(
-                                  width: 100,
-                                  height: 120,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey[200],
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFD9C1BB)),
-                                  ),
-                                  child: _imageUrlController.text.trim().isNotEmpty
-                                      ? ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: Image.network(
-                                            _imageUrlController.text.trim(),
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (c, e, s) => const Icon(Icons.broken_image, color: Colors.grey),
-                                          ),
-                                        )
-                                      : const Icon(Icons.cloud_upload_outlined, color: Color(0xFF914B34), size: 36),
+                            // Dashed upload container similar to user image
+                            GestureDetector(
+                              onTap: _pickImage,
+                              behavior: HitTestBehavior.opaque,
+                              child: Container(
+                                width: double.infinity,
+                                height: 160,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFFFDFC),
+                                  borderRadius: BorderRadius.all(Radius.circular(8)),
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Hình ảnh minh họa URL',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF54433E)),
+                                child: CustomPaint(
+                                  painter: DashedBorderPainter(
+                                    color: const Color(0xFFD9C1BB),
+                                    strokeWidth: 1.2,
+                                    gap: 6.0,
+                                  ),
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(
+                                          Icons.cloud_upload_outlined,
+                                          color: Color(0xFF755047),
+                                          size: 40,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        const Text(
+                                          'Kéo thả hình ảnh vào đây hoặc',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Color(0xFF211A18),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Chọn tập tin',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: const Color(0xFF914B34),
+                                            decoration: TextDecoration.underline,
+                                            decorationColor: const Color(0xFF914B34),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            
+                            const SizedBox(height: 16),
+
+                            // List of uploaded thumbnails row
+                            if (_imageUrls.isNotEmpty) ...[
+                              const Text(
+                                '* Bấm vào ảnh bất kỳ để đặt làm Ảnh chính (sẽ được đưa lên đầu)',
+                                style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF914B34)),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  // Grid list of images
+                                  ...List.generate(_imageUrls.length, (index) {
+                                    final url = _imageUrls[index];
+                                    final bool isFirst = index == 0;
+
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 12),
+                                      width: 100,
+                                      height: 100,
+                                      child: Stack(
+                                        children: [
+                                          // Thumbnail Image Box
+                                          GestureDetector(
+                                            onTap: () {
+                                              // Move tapped image to front of list (index 0) to make it primary
+                                              setState(() {
+                                                final temp = _imageUrls.removeAt(index);
+                                                _imageUrls.insert(0, temp);
+                                              });
+                                            },
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: isFirst ? const Color(0xFF914B34) : const Color(0xFFD9C1BB),
+                                                  width: isFirst ? 3.0 : 1.0,
+                                                ),
+                                                image: DecorationImage(
+                                                  image: NetworkImage(url),
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+
+                                          // Cover/Primary Image Badge Indicator
+                                          if (isFirst)
+                                            Positioned(
+                                              bottom: 0,
+                                              left: 0,
+                                              right: 0,
+                                              child: Container(
+                                                decoration: const BoxDecoration(
+                                                  color: Color(0xFF914B34),
+                                                  borderRadius: BorderRadius.only(
+                                                    bottomLeft: Radius.circular(5),
+                                                    bottomRight: Radius.circular(5),
+                                                  ),
+                                                ),
+                                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                                alignment: Alignment.center,
+                                                child: const Text(
+                                                  'Ảnh chính',
+                                                  style: TextStyle(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+
+                                          // Hover/Click Delete Circle Button
+                                          Positioned(
+                                            top: 4,
+                                            right: 4,
+                                            child: GestureDetector(
+                                              onTap: () {
+                                                setState(() {
+                                                  _imageUrls.removeAt(index);
+                                                });
+                                              },
+                                              child: Container(
+                                                decoration: const BoxDecoration(
+                                                  color: Colors.white,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                padding: const EdgeInsets.all(2),
+                                                child: const Icon(
+                                                  Icons.close,
+                                                  size: 14,
+                                                  color: Colors.red,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(height: 4),
-                                      TextFormField(
-                                        controller: _imageUrlController,
-                                        onChanged: (v) => setState(() {}),
-                                        style: const TextStyle(fontSize: 12),
-                                        decoration: const InputDecoration(
-                                          hintText: 'Nhập liên kết ảnh (URL)...',
-                                          isDense: true,
-                                          border: OutlineInputBorder(),
-                                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    );
+                                  }),
+
+                                  // Plus Dashed Photo Picker Button at the end of the row
+                                  GestureDetector(
+                                    onTap: _pickImage,
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Container(
+                                      width: 100,
+                                      height: 100,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFFFFDFC),
+                                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                                      ),
+                                      child: CustomPaint(
+                                        painter: DashedBorderPainter(
+                                          color: const Color(0xFFD9C1BB),
+                                          strokeWidth: 1.0,
+                                          gap: 5.0,
+                                        ),
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.add_photo_alternate_outlined,
+                                            color: Color(0xFF755047),
+                                            size: 28,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      TextButton(
-                                        onPressed: () {
-                                          // Auto-inject a default premium bigsize image URL for demonstration
-                                          _imageUrlController.text =
-                                              'https://lh3.googleusercontent.com/aida-public/AB6AXuBMZLI06G_OCh61ngNq_ALPoHiu_X72eXP8kfMxxrhn1ScyyEZB6LEVoZWYS6CSxeB-jCRCg2ql6k6e2Jn2WWJEQtIl-vDCga2fpOP5glDB3YQtjQ-OPAu7AtaU7js8LNtDWnQKdjQybeG2vWkWSLZRiIsn3HnYK7009ZoKA80Jx1G33XGXnny75mdsUPSR8Y12EVx_CAdW2jdNz_GsPEOt1rfxEb5ry51nwe_vph_wJUSu_waRGl9jsAdZgHymeUcB9yYapbKSQ2A';
-                                          setState(() {});
-                                        },
-                                        child: const Text('Sử dụng ảnh mặc định mẫu', style: TextStyle(fontSize: 11, color: Color(0xFF914B34), fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Tính năng chọn ảnh từ thiết bị sẽ được cập nhật ở phiên bản sau!'),
-                                    backgroundColor: Color(0xFF914B34),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.add_a_photo_outlined, size: 16, color: Color(0xFF914B34)),
-                              label: const Text('+ TẢI LÊN HÌNH ẢNH MỚI', style: TextStyle(fontSize: 11, color: Color(0xFF914B34), fontWeight: FontWeight.bold)),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFF914B34)),
-                                minimumSize: const Size(double.infinity, 44),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ],
                               ),
                             ),
                           ],
@@ -465,7 +633,7 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
                               child: Table(
                                 defaultColumnWidth: const FixedColumnWidth(100),
                                 columnWidths: const {
-                                  0: FixedColumnWidth(60), // Size (shorter)
+                                  0: FixedColumnWidth(80), // Size (shorter)
                                   1: FixedColumnWidth(90), // Color (shorter)
                                   2: FixedColumnWidth(70), // Stock (shorter)
                                   11: FixedColumnWidth(40), // Delete button
@@ -493,7 +661,7 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
                                     final map = _variantsList[index];
                                     return TableRow(
                                       children: [
-                                        _buildTableInputCell(map['size'], hintText: 'L, XL...'),
+                                        _buildSizeDropdownCell(map['size']),
                                         _buildTableInputCell(map['color']),
                                         _buildTableInputCell(map['stock'], keyboardType: TextInputType.number),
                                         _buildTableInputCell(map['height'], hintText: '160-170'),
@@ -706,4 +874,102 @@ class _AdminCreateProductScreenState extends State<AdminCreateProductScreen> {
       ),
     );
   }
+
+  static const List<String> _standardSizes = ['L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+
+  Widget _buildSizeDropdownCell(TextEditingController controller) {
+    final String currentVal = controller.text.trim();
+    final List<String> items = List.from(_standardSizes);
+    if (currentVal.isNotEmpty && !items.contains(currentVal)) {
+      items.insert(0, currentVal); 
+    } else if (currentVal.isEmpty && items.isNotEmpty) {
+      controller.text = items.first;
+    }
+
+    final String selectedVal = controller.text.isEmpty ? items.first : controller.text;
+
+    return Padding(
+      padding: const EdgeInsets.all(4.0),
+      child: SizedBox(
+        height: 30,
+        child: DropdownButtonHideUnderline(
+          child: DropdownButtonFormField<String>(
+            value: selectedVal,
+            isDense: true,
+            isExpanded: true,
+            icon: const Icon(Icons.arrow_drop_down, size: 16),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.only(left: 4, right: 0, top: 6, bottom: 6),
+              border: OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFD9C1BB), width: 0.5)),
+            ),
+            style: const TextStyle(fontSize: 11, color: Colors.black),
+            items: items.map((size) {
+              return DropdownMenuItem<String>(
+                value: size,
+                child: Text(
+                  size,
+                  style: const TextStyle(fontSize: 11),
+                ),
+              );
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) {
+                setState(() {
+                  controller.text = val;
+                });
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Custom Painter to draw a dashed border around the upload container
+class DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+  final double gap;
+
+  DashedBorderPainter({
+    this.color = const Color(0xFFD9C1BB),
+    this.strokeWidth = 1.0,
+    this.gap = 5.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final path = Path();
+    path.addRRect(RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      const Radius.circular(8),
+    ));
+
+    final pathMetrics = path.computeMetrics();
+    for (final metric in pathMetrics) {
+      double distance = 0.0;
+      bool draw = true;
+      while (distance < metric.length) {
+        final length = gap;
+        if (draw) {
+          canvas.drawPath(
+            metric.extractPath(distance, distance + length),
+            paint,
+          );
+        }
+        distance += length;
+        draw = !draw;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

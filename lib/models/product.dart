@@ -66,6 +66,7 @@ class Product {
   final String material;
   final String elasticity;
   final List<ProductVariant> variants;
+  final DateTime? createdAt;
 
   Product({
     required this.id,
@@ -79,6 +80,7 @@ class Product {
     required this.material,
     required this.elasticity,
     required this.variants,
+    this.createdAt,
   });
 
   int get totalStock => variants.fold(0, (sum, item) => sum + item.stock);
@@ -96,6 +98,7 @@ class Product {
       material: map['material'] as String? ?? '',
       elasticity: map['elasticity'] as String? ?? 'Co giãn nhẹ',
       variants: variants,
+      createdAt: map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now(),
     );
   }
 }

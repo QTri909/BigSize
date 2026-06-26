@@ -173,6 +173,7 @@ class AppState extends ChangeNotifier {
         material: newProductRaw.material,
         elasticity: newProductRaw.elasticity,
         variants: newProductRaw.variants,
+        createdAt: newProductRaw.createdAt,
       );
 
       // Optimistic UI updates - insert at the beginning of the list
@@ -186,6 +187,11 @@ class AppState extends ChangeNotifier {
       return true;
     }
     return false;
+  }
+
+  // Upload image to Supabase storage via DB service
+  Future<String?> uploadProductImage(String fileName, List<int> bytes, String mimeType) async {
+    return await _dbService.uploadProductImage(fileName, bytes, mimeType);
   }
 
   @override

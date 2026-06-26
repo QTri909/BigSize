@@ -47,14 +47,18 @@ class _CustomerHomepageScreenState extends State<CustomerHomepageScreen> {
         title: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              'CurveFit',
-              style: TextStyle(
-                fontFamily: 'Playfair Display',
-                fontStyle: FontStyle.italic,
-                fontWeight: FontWeight.bold,
-                fontSize: 24,
-                color: Color(0xFF914B34), // Terracotta
+            const Flexible(
+              child: Text(
+                'CurveFit',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: 'Playfair Display',
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 24,
+                  color: Color(0xFF914B34), // Terracotta
+                ),
               ),
             ),
             const SizedBox(width: 8),

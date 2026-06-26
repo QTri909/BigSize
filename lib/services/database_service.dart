@@ -37,7 +37,7 @@ class DatabaseService {
   }) async {
     try {
       // Build REST API filters
-      String filterParams = 'select=id,name,price,category_id,status,image_url,description,material,elasticity,categories(name)&order=id.desc';
+      String filterParams = 'select=id,name,price,category_id,status,image_url,description,material,elasticity,created_at,categories(name)&order=id.desc';
       
       if (search != null && search.trim().isNotEmpty) {
         filterParams += '&name=ilike.*${Uri.encodeComponent(search.trim())}*';
@@ -110,6 +110,7 @@ class DatabaseService {
             material: jsonMap['material'] as String? ?? '',
             elasticity: jsonMap['elasticity'] as String? ?? 'Co giãn nhẹ',
             variants: variantsMap[id] ?? [],
+            createdAt: jsonMap['created_at'] != null ? DateTime.parse(jsonMap['created_at'] as String) : null,
           ));
         }
 
@@ -269,6 +270,33 @@ class DatabaseService {
       }
     } catch (e) {
       print('Error in createProduct RPC: $e');
+      return null;
+    }
+  }
+
+  // Upload product image to Supabase Storage bucket 'product-images'
+  Future<String?> uploadProductImage(String fileName, List<int> bytes, String mimeType) async {
+    try {
+      final url = Uri.parse('${DbConfig.supabaseUrl}/storage/v1/object/product-images/$fileName');
+      
+      final response = await http.post(
+        url,
+        headers: {
+          'apikey': DbConfig.anonKey,
+          'Authorization': 'Bearer ${DbConfig.anonKey}',
+          'Content-Type': mimeType,
+        },
+        body: bytes,
+      );
+
+      if (response.statusCode == 200) {
+        return '${DbConfig.supabaseUrl}/storage/v1/object/public/product-images/$fileName';
+      } else {
+        print('Failed to upload image to Supabase: ${response.statusCode} - ${response.body}');
+        return null;
+      }
+    } catch (e) {
+      print('Error in uploadProductImage: $e');
       return null;
     }
   }

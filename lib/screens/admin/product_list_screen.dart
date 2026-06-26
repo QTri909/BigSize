@@ -53,13 +53,17 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
         ),
         title: Row(
           children: [
-            const Text(
-              'CurveFit Admin',
-              style: TextStyle(
-                fontFamily: 'Playfair Display',
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-                color: Colors.white,
+            const Flexible(
+              child: Text(
+                'CurveFit Admin',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: 'Playfair Display',
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  color: Colors.white,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -426,9 +430,19 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          'Danh mục: ${product.categoryName}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Danh mục: ${product.categoryName}',
+                              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                            ),
+                            if (product.createdAt != null)
+                              Text(
+                                'Ngày tạo: ${DateFormat('dd/MM/yyyy').format(product.createdAt!)}',
+                                style: TextStyle(fontSize: 10, color: Colors.grey[500], fontStyle: FontStyle.italic),
+                              ),
+                          ],
                         ),
                       ],
                     ),
